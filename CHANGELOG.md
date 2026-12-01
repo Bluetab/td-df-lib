@@ -1,5 +1,11 @@
 # Changelog
 
+## [8.15.2] 2026-12-01
+
+### Changed
+
+- [TD-8673] Update `ecto` to 3.15.0 and pin `td_cache` to tag 8.15.3
+
 ## [8.15.1] 2026-11-25
 
 ### Changed
