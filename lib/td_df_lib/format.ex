@@ -453,21 +453,57 @@ defmodule TdDfLib.Format do
         "lang" => lang
       })
       when is_map_key(map_values, "fixed") or is_map_key(map_values, "switch") do
-    case I18nCache.get_definitions_by_value(content, lang, prefix: "fields.#{label}") do
-      [%{definition: _, message_id: key}] ->
-        key
-        |> String.replace_prefix("fields.#{label}.", "")
+    allowed_values =
+      case map_values do
+        %{"fixed" => values} ->
+          values
+
+        %{"switch" => %{"values" => values_by_condition}} ->
+          List.flatten(Map.values(values_by_condition))
+      end
+
+    if content in allowed_values do
+      content
+    else
+      prefix = "fields.#{label}."
+
+      case translated_value(content, lang, prefix, allowed_values) do
+        nil -> content
+        value -> value
+      end
+    end
+  end
+
+  defp translated_value(content, lang, prefix, allowed_values) do
+    case find_allowed_value(
+           I18nCache.get_definitions_by_value(content, lang, prefix: prefix),
+           prefix,
+           allowed_values
+         ) do
+      nil ->
+        I18nCache.get_definitions_by_value(content, :all, prefix: prefix)
+        |> find_allowed_value(prefix, allowed_values)
+
+      value ->
+        value
+    end
+  end
+
+  defp find_allowed_value(definitions, prefix, allowed_values) do
+    values =
+      definitions
+      |> Enum.map(fn %{message_id: message_id} ->
+        message_id
+        |> String.replace_prefix(prefix, "")
         |> String.split(".")
         |> List.last()
+      end)
+      |> Enum.filter(&(&1 in allowed_values))
+      |> Enum.uniq()
 
-      [%{definition: _, message_id: key} | _] ->
-        key
-        |> String.replace_prefix("fields.#{label}.", "")
-        |> String.split(".")
-        |> List.last()
-
-      [] ->
-        content
+    case values do
+      [value] -> value
+      _ -> nil
     end
   end
 

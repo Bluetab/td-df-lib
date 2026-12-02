@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- [TD-8809] Normalize fixed and switch values translated in any active language during upload
+
 ## [8.15.2] 2026-12-01
 
 ### Changed
