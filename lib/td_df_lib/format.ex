@@ -449,25 +449,31 @@ defmodule TdDfLib.Format do
         "label" => label,
         "type" => "string",
         "content" => content,
-        "values" => map_values,
-        "lang" => lang
+        "values" => map_values
       })
       when is_map_key(map_values, "fixed") or is_map_key(map_values, "switch") do
-    case I18nCache.get_definitions_by_value(content, lang, prefix: "fields.#{label}") do
-      [%{definition: _, message_id: key}] ->
-        key
-        |> String.replace_prefix("fields.#{label}.", "")
-        |> String.split(".")
-        |> List.last()
+    allowed_values =
+      case map_values do
+        %{"fixed" => values} ->
+          values
 
-      [%{definition: _, message_id: key} | _] ->
-        key
-        |> String.replace_prefix("fields.#{label}.", "")
-        |> String.split(".")
-        |> List.last()
+        %{"switch" => %{"values" => values_by_condition}} ->
+          List.flatten(Map.values(values_by_condition))
+      end
 
-      [] ->
-        content
+    if content in allowed_values do
+      content
+    else
+      case I18nCache.get_definitions_by_value_all_languages(content, prefix: "fields.#{label}.") do
+        [%{message_id: key}] ->
+          key
+          |> String.replace_prefix("fields.#{label}.", "")
+          |> String.split(".")
+          |> List.last()
+
+        _ ->
+          content
+      end
     end
   end
 

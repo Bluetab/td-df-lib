@@ -8,6 +8,64 @@ defmodule TdDfLib.ParserTest do
   @atom_field_name String.to_atom(@field_name)
 
   describe "format_content/1" do
+    test "format fixed values translated in a different language than the request" do
+      content = %{"i18n" => %{"value" => "C-a ENG", "origin" => "user"}}
+
+      schema = [
+        %{
+          "cardinality" => "?",
+          "group" => "group",
+          "label" => "Checkbox String",
+          "name" => "i18n",
+          "type" => "string",
+          "values" => %{"fixed" => ["C-a"]},
+          "widget" => "dropdown"
+        }
+      ]
+
+      CacheHelpers.put_i18n_message("en", %{
+        message_id: "fields.Checkbox String.C-a",
+        definition: "C-a ENG"
+      })
+
+      assert %{"i18n" => %{"value" => "C-a", "origin" => "user"}} =
+               Parser.format_content(%{
+                 content: content,
+                 content_schema: schema,
+                 domain_ids: [],
+                 lang: "es"
+               })
+    end
+
+    test "prefer original fixed value to a colliding translation" do
+      content = %{"i18n" => %{"value" => "shared", "origin" => "user"}}
+
+      schema = [
+        %{
+          "cardinality" => "?",
+          "group" => "group",
+          "label" => "Checkbox String",
+          "name" => "i18n",
+          "type" => "string",
+          "values" => %{"fixed" => ["shared", "other"]},
+          "widget" => "dropdown"
+        }
+      ]
+
+      CacheHelpers.put_i18n_message("en", %{
+        message_id: "fields.Checkbox String.other",
+        definition: "shared"
+      })
+
+      assert %{"i18n" => %{"value" => "shared", "origin" => "user"}} =
+               Parser.format_content(%{
+                 content: content,
+                 content_schema: schema,
+                 domain_ids: [],
+                 lang: "es"
+               })
+    end
+
     test "format fixed values with single cardinality and lang" do
       content = %{"i18n" => %{"value" => "uno", "origin" => "user"}}
 
