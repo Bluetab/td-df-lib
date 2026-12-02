@@ -449,7 +449,8 @@ defmodule TdDfLib.Format do
         "label" => label,
         "type" => "string",
         "content" => content,
-        "values" => map_values
+        "values" => map_values,
+        "lang" => lang
       })
       when is_map_key(map_values, "fixed") or is_map_key(map_values, "switch") do
     allowed_values =
@@ -464,16 +465,45 @@ defmodule TdDfLib.Format do
     if content in allowed_values do
       content
     else
-      case I18nCache.get_definitions_by_value_all_languages(content, prefix: "fields.#{label}.") do
-        [%{message_id: key}] ->
-          key
-          |> String.replace_prefix("fields.#{label}.", "")
-          |> String.split(".")
-          |> List.last()
+      prefix = "fields.#{label}."
 
-        _ ->
-          content
+      case translated_value(content, lang, prefix, allowed_values) do
+        nil -> content
+        value -> value
       end
+    end
+  end
+
+  defp translated_value(content, lang, prefix, allowed_values) do
+    case find_allowed_value(
+           I18nCache.get_definitions_by_value(content, lang, prefix: prefix),
+           prefix,
+           allowed_values
+         ) do
+      nil ->
+        I18nCache.get_definitions_by_value(content, :all, prefix: prefix)
+        |> find_allowed_value(prefix, allowed_values)
+
+      value ->
+        value
+    end
+  end
+
+  defp find_allowed_value(definitions, prefix, allowed_values) do
+    values =
+      definitions
+      |> Enum.map(fn %{message_id: message_id} ->
+        message_id
+        |> String.replace_prefix(prefix, "")
+        |> String.split(".")
+        |> List.last()
+      end)
+      |> Enum.filter(&(&1 in allowed_values))
+      |> Enum.uniq()
+
+    case values do
+      [value] -> value
+      _ -> nil
     end
   end
 

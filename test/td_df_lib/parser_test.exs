@@ -37,6 +37,132 @@ defmodule TdDfLib.ParserTest do
                })
     end
 
+    test "prefer a translation in the requested language over a conflicting locale" do
+      content = %{"i18n" => %{"value" => "same", "origin" => "user"}}
+
+      schema = [
+        %{
+          "cardinality" => "?",
+          "group" => "group",
+          "label" => "Checkbox String",
+          "name" => "i18n",
+          "type" => "string",
+          "values" => %{"fixed" => ["one", "two"]},
+          "widget" => "dropdown"
+        }
+      ]
+
+      CacheHelpers.put_i18n_message("es", %{
+        message_id: "fields.Checkbox String.one",
+        definition: "same"
+      })
+
+      CacheHelpers.put_i18n_message("en", %{
+        message_id: "fields.Checkbox String.two",
+        definition: "same"
+      })
+
+      assert %{"i18n" => %{"value" => "one", "origin" => "user"}} =
+               Parser.format_content(%{
+                 content: content,
+                 content_schema: schema,
+                 domain_ids: [],
+                 lang: "es"
+               })
+    end
+
+    test "falls back to an unambiguous translation from another locale" do
+      content = %{"i18n" => %{"value" => "one ENG", "origin" => "user"}}
+
+      schema = [
+        %{
+          "cardinality" => "?",
+          "group" => "group",
+          "label" => "Checkbox String",
+          "name" => "i18n",
+          "type" => "string",
+          "values" => %{"fixed" => ["one", "two"]},
+          "widget" => "dropdown"
+        }
+      ]
+
+      CacheHelpers.put_i18n_message("en", %{
+        message_id: "fields.Checkbox String.one",
+        definition: "one ENG"
+      })
+
+      assert %{"i18n" => %{"value" => "one", "origin" => "user"}} =
+               Parser.format_content(%{
+                 content: content,
+                 content_schema: schema,
+                 domain_ids: [],
+                 lang: "es"
+               })
+    end
+
+    test "leaves ambiguous translations unchanged" do
+      content = %{"i18n" => %{"value" => "same", "origin" => "user"}}
+
+      schema = [
+        %{
+          "cardinality" => "?",
+          "group" => "group",
+          "label" => "Checkbox String",
+          "name" => "i18n",
+          "type" => "string",
+          "values" => %{"fixed" => ["one", "two"]},
+          "widget" => "dropdown"
+        }
+      ]
+
+      CacheHelpers.put_i18n_message("en", %{
+        message_id: "fields.Checkbox String.one",
+        definition: "same"
+      })
+
+      CacheHelpers.put_i18n_message("fr", %{
+        message_id: "fields.Checkbox String.two",
+        definition: "same"
+      })
+
+      assert ^content =
+               Parser.format_content(%{
+                 content: content,
+                 content_schema: schema,
+                 domain_ids: [],
+                 lang: "es"
+               })
+    end
+
+    test "falls back to translated values for switch fields" do
+      content = %{"i18n" => %{"value" => "two ENG", "origin" => "user"}}
+
+      schema = [
+        %{
+          "cardinality" => "?",
+          "group" => "group",
+          "label" => "Checkbox String",
+          "name" => "i18n",
+          "type" => "string",
+          "values" => %{"switch" => %{"on" => "other", "values" => %{"one" => ["one", "two"]}}},
+          "widget" => "dropdown"
+        }
+      ]
+
+      CacheHelpers.put_i18n_message("en", %{
+        message_id: "fields.Checkbox String.two",
+        definition: "two ENG"
+      })
+
+      assert %{"i18n" => %{"value" => "two", "origin" => "user"}} =
+               Parser.format_content(%{
+                 content: content,
+                 content_schema: schema,
+                 domain_ids: [],
+                 lang: "es"
+               })
+    end
+
     test "prefer original fixed value to a colliding translation" do
       content = %{"i18n" => %{"value" => "shared", "origin" => "user"}}
 
@@ -57,7 +183,36 @@ defmodule TdDfLib.ParserTest do
         definition: "shared"
       })
 
+      CacheHelpers.put_i18n_message("es", %{
+        message_id: "fields.Checkbox String.shared",
+        definition: "shared"
+      })
+
       assert %{"i18n" => %{"value" => "shared", "origin" => "user"}} =
+               Parser.format_content(%{
+                 content: content,
+                 content_schema: schema,
+                 domain_ids: [],
+                 lang: "es"
+               })
+    end
+
+    test "keeps an unknown value for validation" do
+      content = %{"i18n" => %{"value" => "unknown", "origin" => "user"}}
+
+      schema = [
+        %{
+          "cardinality" => "?",
+          "group" => "group",
+          "label" => "Checkbox String",
+          "name" => "i18n",
+          "type" => "string",
+          "values" => %{"fixed" => ["one", "two"]},
+          "widget" => "dropdown"
+        }
+      ]
+
+      assert ^content =
                Parser.format_content(%{
                  content: content,
                  content_schema: schema,
