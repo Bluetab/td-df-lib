@@ -32,7 +32,7 @@ defmodule TdDfLib.MixProject do
       {:ecto, "~> 3.14"},
       {:ex_machina, "~> 2.8", only: :test},
       {:nimble_csv, "~> 1.2"},
-      {:td_cache, git: "https://github.com/Bluetab/td-cache.git", tag: "8.15.3"},
+      {:td_cache, git: "https://github.com/Bluetab/td-cache.git", branch: "feature/td-8772"},
       {:timex, "~> 4.0"}
     ]
   end
