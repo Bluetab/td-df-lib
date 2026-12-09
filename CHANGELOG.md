@@ -1,5 +1,11 @@
 # Changelog
 
+## [8.15.3] 2026-12-09
+
+### Changed
+
+- [TD-8772] Update `td_cache` to tag `8.15.4`
+
 ## [8.15.2] 2026-12-01
 
 ### Changed
