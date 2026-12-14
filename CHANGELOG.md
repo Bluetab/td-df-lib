@@ -1,5 +1,11 @@
 # Changelog
 
+## [8.15.4] 2026-12-14
+
+### Changed
+
+- [TD-8673] Update `td_cache` to tag `8.15.5`. Update `decimal` to 3.2.1, which fixes CVE-2026-137152, and `nimble_csv` to 1.3.1, which fixes CVE-2026-143855 (quadratic-time parsing of rows with many quoted fields), in the lockfile
+
 ## [8.15.3] 2026-12-09
 
 ### Changed
