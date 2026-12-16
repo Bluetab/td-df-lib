@@ -1749,4 +1749,111 @@ defmodule TdDfLib.ParserTest do
       assert List.first(result) == ""
     end
   end
+
+  describe "format_content/1 fixed values in any locale" do
+    defp fixed_schema(widget, cardinality, label, values) do
+      [
+        %{
+          "cardinality" => cardinality,
+          "group" => "group",
+          "label" => label,
+          "name" => "i18n",
+          "type" => "string",
+          "values" => %{"fixed" => values},
+          "widget" => widget
+        }
+      ]
+    end
+
+    defp format_i18n(value, schema, lang) do
+      Parser.format_content(%{
+        content: %{"i18n" => %{"value" => value, "origin" => "user"}},
+        content_schema: schema,
+        domain_ids: [],
+        lang: lang
+      })
+    end
+
+    test "dropdown accepts a value that exists only in a third locale" do
+      schema = fixed_schema("dropdown", "?", "Checkbox String", ["C-a", "C-b"])
+
+      CacheHelpers.put_i18n_message("en", %{
+        message_id: "fields.Checkbox String.C-a",
+        definition: "C-a ENG"
+      })
+
+      CacheHelpers.put_i18n_message("es", %{
+        message_id: "fields.Checkbox String.C-a",
+        definition: "C-a ESP"
+      })
+
+      CacheHelpers.put_i18n_message("fr", %{
+        message_id: "fields.Checkbox String.C-a",
+        definition: "C-a FRA"
+      })
+
+      # "C-a FRA" is neither the browser language (es) nor the original value
+      assert %{"i18n" => %{"value" => "C-a", "origin" => "user"}} =
+               format_i18n("C-a FRA", schema, "es")
+    end
+
+    test "checkbox accepts values in the browser, another and a third locale in one cell" do
+      schema = fixed_schema("checkbox", "+", "Checkbox String", ["C-a", "C-b", "C-c"])
+
+      for {lang, id, definition} <- [
+            {"en", "C-a", "C-a ENG"},
+            {"es", "C-b", "C-b ESP"},
+            {"fr", "C-c", "C-c FRA"}
+          ] do
+        CacheHelpers.put_i18n_message(lang, %{
+          message_id: "fields.Checkbox String.#{id}",
+          definition: definition
+        })
+      end
+
+      assert %{"i18n" => %{"value" => ["C-a", "C-b", "C-c"], "origin" => "user"}} =
+               format_i18n("C-a ENG|C-b ESP|C-c FRA", schema, "en")
+    end
+
+    test "checkbox keeps original values and unknown values next to translated ones" do
+      schema = fixed_schema("checkbox", "*", "Checkbox String", ["C-a", "C-b"])
+
+      CacheHelpers.put_i18n_message("fr", %{
+        message_id: "fields.Checkbox String.C-b",
+        definition: "C-b FRA"
+      })
+
+      assert %{"i18n" => %{"value" => ["C-a", "C-b", "C-z"], "origin" => "user"}} =
+               format_i18n("C-a|C-b FRA|C-z", schema, "en")
+    end
+
+    test "radio accepts a value that exists only in a third locale" do
+      schema = fixed_schema("radio", "?", "Radio String", ["R-a", "R-b"])
+
+      CacheHelpers.put_i18n_message("en", %{
+        message_id: "fields.Radio String.R-b",
+        definition: "R-b ENG"
+      })
+
+      CacheHelpers.put_i18n_message("pt", %{
+        message_id: "fields.Radio String.R-b",
+        definition: "R-b POR"
+      })
+
+      assert %{"i18n" => %{"value" => "R-b", "origin" => "user"}} =
+               format_i18n("R-b POR", schema, "en")
+    end
+
+    test "radio keeps the original value and an untranslated value unchanged" do
+      schema = fixed_schema("radio", "?", "Radio String", ["R-a", "R-b"])
+
+      CacheHelpers.put_i18n_message("pt", %{
+        message_id: "fields.Radio String.R-b",
+        definition: "R-b POR"
+      })
+
+      assert %{"i18n" => %{"value" => "R-a"}} = format_i18n("R-a", schema, "en")
+      assert %{"i18n" => %{"value" => "R-b ESP"}} = format_i18n("R-b ESP", schema, "en")
+    end
+  end
 end
