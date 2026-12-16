@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- [TD-8809] Normalize fixed and switch values translated in any active language during upload
+- [TD-8809] Normalize fixed and switch values translated in any active language during upload. A value that is already in the template list is kept as it is, even if it is also the translation of another value
 
 ## [8.15.2] 2026-12-01
 

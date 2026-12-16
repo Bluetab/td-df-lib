@@ -1858,5 +1858,29 @@ defmodule TdDfLib.ParserTest do
       assert %{"i18n" => %{"value" => "R-a 2", "origin" => "user"}} =
                format_i18n("R-a 2", schema, "en")
     end
+
+    test "a value in the template list is kept even if it is the translation of another value" do
+      schema = fixed_schema("dropdown", "?", "Priority", ["Critical", "High", "Medium", "Low"])
+
+      for {value, label} <- [
+            {"Critical", "High"},
+            {"High", "Medium"},
+            {"Medium", "Low"},
+            {"Low", "Minor"}
+          ] do
+        CacheHelpers.put_i18n_message("en", %{
+          message_id: "fields.Priority.#{value}",
+          definition: label
+        })
+      end
+
+      for value <- ["Critical", "High", "Medium", "Low"] do
+        assert %{"i18n" => %{"value" => ^value, "origin" => "user"}} =
+                 format_i18n(value, schema, "en")
+      end
+
+      assert %{"i18n" => %{"value" => "Low", "origin" => "user"}} =
+               format_i18n("Minor", schema, "en")
+    end
   end
 end
