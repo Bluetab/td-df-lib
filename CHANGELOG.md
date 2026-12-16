@@ -4,7 +4,11 @@
 
 ### Fixed
 
-- [TD-8809] Normalize fixed and switch values translated in any active language during upload. A value that is already in the template list is kept as it is, even if it is also the translation of another value
+- [TD-8809] Normalize fixed and switch values translated in any active language during upload. A value that is already in the template list is kept as it is, even if it is also the translation of another value. When two values share the same translation, the text is left unchanged and fails validation instead of taking the first match
+
+### Changed
+
+- [TD-8809] Point `td_cache` at the `feature/td-8809` branch, which looks up translations in every active language
 
 ## [8.15.2] 2026-12-01
 

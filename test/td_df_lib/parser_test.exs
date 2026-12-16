@@ -1882,5 +1882,27 @@ defmodule TdDfLib.ParserTest do
       assert %{"i18n" => %{"value" => "Low", "origin" => "user"}} =
                format_i18n("Minor", schema, "en")
     end
+
+    test "a translation shared by two values in the browser language is left unchanged" do
+      schema = fixed_schema("dropdown", "?", "Priority", ["Urgent", "Important", "Normal"])
+
+      for {value, label} <- [
+            {"Urgent", "Alta"},
+            {"Important", "Alta"},
+            {"Normal", "Media"}
+          ] do
+        CacheHelpers.put_i18n_message("es", %{
+          message_id: "fields.Priority.#{value}",
+          definition: label
+        })
+      end
+
+      # "Alta" could be Urgent or Important, so the cell is not guessed
+      assert %{"i18n" => %{"value" => "Alta", "origin" => "user"}} =
+               format_i18n("Alta", schema, "es")
+
+      assert %{"i18n" => %{"value" => "Normal", "origin" => "user"}} =
+               format_i18n("Media", schema, "es")
+    end
   end
 end

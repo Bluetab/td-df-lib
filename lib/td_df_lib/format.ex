@@ -474,39 +474,6 @@ defmodule TdDfLib.Format do
     end
   end
 
-  defp translated_value(content, lang, prefix, allowed_values) do
-    case find_allowed_value(
-           I18nCache.get_definitions_by_value(content, lang, prefix: prefix),
-           prefix,
-           allowed_values
-         ) do
-      nil ->
-        I18nCache.get_definitions_by_value(content, :all, prefix: prefix)
-        |> find_allowed_value(prefix, allowed_values)
-
-      value ->
-        value
-    end
-  end
-
-  defp find_allowed_value(definitions, prefix, allowed_values) do
-    values =
-      definitions
-      |> Enum.map(fn %{message_id: message_id} ->
-        message_id
-        |> String.replace_prefix(prefix, "")
-        |> String.split(".")
-        |> List.last()
-      end)
-      |> Enum.filter(&(&1 in allowed_values))
-      |> Enum.uniq()
-
-    case values do
-      [value] -> value
-      _ -> nil
-    end
-  end
-
   def format_field(%{"content" => content, "type" => "string"}) do
     [content]
   end
@@ -617,6 +584,39 @@ defmodule TdDfLib.Format do
   end
 
   def format_field(%{"content" => content}), do: content
+
+  defp translated_value(content, lang, prefix, allowed_values) do
+    case find_allowed_value(
+           I18nCache.get_definitions_by_value(content, lang, prefix: prefix),
+           prefix,
+           allowed_values
+         ) do
+      nil ->
+        I18nCache.get_definitions_by_value(content, :all, prefix: prefix)
+        |> find_allowed_value(prefix, allowed_values)
+
+      value ->
+        value
+    end
+  end
+
+  defp find_allowed_value(definitions, prefix, allowed_values) do
+    values =
+      definitions
+      |> Enum.map(fn %{message_id: message_id} ->
+        message_id
+        |> String.replace_prefix(prefix, "")
+        |> String.split(".")
+        |> List.last()
+      end)
+      |> Enum.filter(&(&1 in allowed_values))
+      |> Enum.uniq()
+
+    case values do
+      [value] -> value
+      _ -> nil
+    end
+  end
 
   defp format_table_row(row, headers, schema, lang) do
     nested_content =
