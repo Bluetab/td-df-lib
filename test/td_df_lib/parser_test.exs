@@ -1844,7 +1844,7 @@ defmodule TdDfLib.ParserTest do
                format_i18n("R-b POR", schema, "en")
     end
 
-    test "radio keeps the original value and an untranslated value unchanged" do
+    test "radio maps a translated value to its original and leaves an untranslated one unchanged" do
       schema = fixed_schema("radio", "?", "Radio String", ["R-a", "R-b"])
 
       CacheHelpers.put_i18n_message("pt", %{
@@ -1852,8 +1852,11 @@ defmodule TdDfLib.ParserTest do
         definition: "R-b POR"
       })
 
-      assert %{"i18n" => %{"value" => "R-a"}} = format_i18n("R-a", schema, "en")
-      assert %{"i18n" => %{"value" => "R-b ESP"}} = format_i18n("R-b ESP", schema, "en")
+      assert %{"i18n" => %{"value" => "R-b", "origin" => "user"}} =
+               format_i18n("R-b POR", schema, "en")
+
+      assert %{"i18n" => %{"value" => "R-a 2", "origin" => "user"}} =
+               format_i18n("R-a 2", schema, "en")
     end
   end
 end
