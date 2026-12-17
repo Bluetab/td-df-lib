@@ -453,21 +453,17 @@ defmodule TdDfLib.Format do
         "lang" => lang
       })
       when is_map_key(map_values, "fixed") or is_map_key(map_values, "switch") do
-    case I18nCache.get_definitions_by_value(content, lang, prefix: "fields.#{label}") do
-      [%{definition: _, message_id: key}] ->
-        key
-        |> String.replace_prefix("fields.#{label}.", "")
-        |> String.split(".")
-        |> List.last()
+    allowed_values = allowed_values(map_values)
 
-      [%{definition: _, message_id: key} | _] ->
-        key
-        |> String.replace_prefix("fields.#{label}.", "")
-        |> String.split(".")
-        |> List.last()
+    if content in allowed_values do
+      content
+    else
+      prefix = "fields.#{label}."
 
-      [] ->
-        content
+      case translated_value(content, lang, prefix, allowed_values) do
+        nil -> content
+        value -> value
+      end
     end
   end
 
@@ -581,6 +577,46 @@ defmodule TdDfLib.Format do
   end
 
   def format_field(%{"content" => content}), do: content
+
+  defp allowed_values(%{"fixed" => values}), do: values
+
+  defp allowed_values(%{"switch" => %{"values" => values_by_condition}}),
+    do: List.flatten(Map.values(values_by_condition))
+
+  defp allowed_values(_values), do: []
+
+  defp translated_value(content, lang, prefix, allowed_values) do
+    case find_allowed_value(
+           I18nCache.get_definitions_by_value(content, lang, prefix: prefix),
+           prefix,
+           allowed_values
+         ) do
+      nil ->
+        I18nCache.get_definitions_by_value(content, :all, prefix: prefix)
+        |> find_allowed_value(prefix, allowed_values)
+
+      value ->
+        value
+    end
+  end
+
+  defp find_allowed_value(definitions, prefix, allowed_values) do
+    values =
+      definitions
+      |> Enum.map(fn %{message_id: message_id} ->
+        message_id
+        |> String.replace_prefix(prefix, "")
+        |> String.split(".")
+        |> List.last()
+      end)
+      |> Enum.filter(&(&1 in allowed_values))
+      |> Enum.uniq()
+
+    case values do
+      [value] -> value
+      _ -> nil
+    end
+  end
 
   defp format_table_row(row, headers, schema, lang) do
     nested_content =

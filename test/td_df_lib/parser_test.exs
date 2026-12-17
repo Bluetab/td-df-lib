@@ -8,6 +8,219 @@ defmodule TdDfLib.ParserTest do
   @atom_field_name String.to_atom(@field_name)
 
   describe "format_content/1" do
+    test "format fixed values translated in a different language than the request" do
+      content = %{"i18n" => %{"value" => "C-a ENG", "origin" => "user"}}
+
+      schema = [
+        %{
+          "cardinality" => "?",
+          "group" => "group",
+          "label" => "Checkbox String",
+          "name" => "i18n",
+          "type" => "string",
+          "values" => %{"fixed" => ["C-a"]},
+          "widget" => "dropdown"
+        }
+      ]
+
+      CacheHelpers.put_i18n_message("en", %{
+        message_id: "fields.Checkbox String.C-a",
+        definition: "C-a ENG"
+      })
+
+      assert %{"i18n" => %{"value" => "C-a", "origin" => "user"}} =
+               Parser.format_content(%{
+                 content: content,
+                 content_schema: schema,
+                 domain_ids: [],
+                 lang: "es"
+               })
+    end
+
+    test "prefer a translation in the requested language over a conflicting locale" do
+      content = %{"i18n" => %{"value" => "same", "origin" => "user"}}
+
+      schema = [
+        %{
+          "cardinality" => "?",
+          "group" => "group",
+          "label" => "Checkbox String",
+          "name" => "i18n",
+          "type" => "string",
+          "values" => %{"fixed" => ["one", "two"]},
+          "widget" => "dropdown"
+        }
+      ]
+
+      CacheHelpers.put_i18n_message("es", %{
+        message_id: "fields.Checkbox String.one",
+        definition: "same"
+      })
+
+      CacheHelpers.put_i18n_message("en", %{
+        message_id: "fields.Checkbox String.two",
+        definition: "same"
+      })
+
+      assert %{"i18n" => %{"value" => "one", "origin" => "user"}} =
+               Parser.format_content(%{
+                 content: content,
+                 content_schema: schema,
+                 domain_ids: [],
+                 lang: "es"
+               })
+    end
+
+    test "falls back to an unambiguous translation from another locale" do
+      content = %{"i18n" => %{"value" => "one ENG", "origin" => "user"}}
+
+      schema = [
+        %{
+          "cardinality" => "?",
+          "group" => "group",
+          "label" => "Checkbox String",
+          "name" => "i18n",
+          "type" => "string",
+          "values" => %{"fixed" => ["one", "two"]},
+          "widget" => "dropdown"
+        }
+      ]
+
+      CacheHelpers.put_i18n_message("en", %{
+        message_id: "fields.Checkbox String.one",
+        definition: "one ENG"
+      })
+
+      assert %{"i18n" => %{"value" => "one", "origin" => "user"}} =
+               Parser.format_content(%{
+                 content: content,
+                 content_schema: schema,
+                 domain_ids: [],
+                 lang: "es"
+               })
+    end
+
+    test "leaves ambiguous translations unchanged" do
+      content = %{"i18n" => %{"value" => "same", "origin" => "user"}}
+
+      schema = [
+        %{
+          "cardinality" => "?",
+          "group" => "group",
+          "label" => "Checkbox String",
+          "name" => "i18n",
+          "type" => "string",
+          "values" => %{"fixed" => ["one", "two"]},
+          "widget" => "dropdown"
+        }
+      ]
+
+      CacheHelpers.put_i18n_message("en", %{
+        message_id: "fields.Checkbox String.one",
+        definition: "same"
+      })
+
+      CacheHelpers.put_i18n_message("fr", %{
+        message_id: "fields.Checkbox String.two",
+        definition: "same"
+      })
+
+      assert ^content =
+               Parser.format_content(%{
+                 content: content,
+                 content_schema: schema,
+                 domain_ids: [],
+                 lang: "es"
+               })
+    end
+
+    test "falls back to translated values for switch fields" do
+      content = %{"i18n" => %{"value" => "two ENG", "origin" => "user"}}
+
+      schema = [
+        %{
+          "cardinality" => "?",
+          "group" => "group",
+          "label" => "Checkbox String",
+          "name" => "i18n",
+          "type" => "string",
+          "values" => %{"switch" => %{"on" => "other", "values" => %{"one" => ["one", "two"]}}},
+          "widget" => "dropdown"
+        }
+      ]
+
+      CacheHelpers.put_i18n_message("en", %{
+        message_id: "fields.Checkbox String.two",
+        definition: "two ENG"
+      })
+
+      assert %{"i18n" => %{"value" => "two", "origin" => "user"}} =
+               Parser.format_content(%{
+                 content: content,
+                 content_schema: schema,
+                 domain_ids: [],
+                 lang: "es"
+               })
+    end
+
+    test "prefer original fixed value to a colliding translation" do
+      content = %{"i18n" => %{"value" => "shared", "origin" => "user"}}
+
+      schema = [
+        %{
+          "cardinality" => "?",
+          "group" => "group",
+          "label" => "Checkbox String",
+          "name" => "i18n",
+          "type" => "string",
+          "values" => %{"fixed" => ["shared", "other"]},
+          "widget" => "dropdown"
+        }
+      ]
+
+      CacheHelpers.put_i18n_message("en", %{
+        message_id: "fields.Checkbox String.other",
+        definition: "shared"
+      })
+
+      CacheHelpers.put_i18n_message("es", %{
+        message_id: "fields.Checkbox String.shared",
+        definition: "shared"
+      })
+
+      assert %{"i18n" => %{"value" => "shared", "origin" => "user"}} =
+               Parser.format_content(%{
+                 content: content,
+                 content_schema: schema,
+                 domain_ids: [],
+                 lang: "es"
+               })
+    end
+
+    test "keeps an unknown value for validation" do
+      content = %{"i18n" => %{"value" => "unknown", "origin" => "user"}}
+
+      schema = [
+        %{
+          "cardinality" => "?",
+          "group" => "group",
+          "label" => "Checkbox String",
+          "name" => "i18n",
+          "type" => "string",
+          "values" => %{"fixed" => ["one", "two"]},
+          "widget" => "dropdown"
+        }
+      ]
+
+      assert ^content =
+               Parser.format_content(%{
+                 content: content,
+                 content_schema: schema,
+                 domain_ids: [],
+                 lang: "es"
+               })
+    end
+
     test "format fixed values with single cardinality and lang" do
       content = %{"i18n" => %{"value" => "uno", "origin" => "user"}}
 
@@ -1534,6 +1747,193 @@ defmodule TdDfLib.ParserTest do
 
       result = Parser.append_parsed_fields([], fields, content, xlsx: true)
       assert List.first(result) == ""
+    end
+  end
+
+  describe "format_content/1 fixed values in any locale" do
+    defp fixed_schema(widget, cardinality, label, values) do
+      [
+        %{
+          "cardinality" => cardinality,
+          "group" => "group",
+          "label" => label,
+          "name" => "i18n",
+          "type" => "string",
+          "values" => %{"fixed" => values},
+          "widget" => widget
+        }
+      ]
+    end
+
+    defp format_i18n(value, schema, lang) do
+      Parser.format_content(%{
+        content: %{"i18n" => %{"value" => value, "origin" => "user"}},
+        content_schema: schema,
+        domain_ids: [],
+        lang: lang
+      })
+    end
+
+    test "dropdown accepts a value that exists only in a third locale" do
+      schema = fixed_schema("dropdown", "?", "Checkbox String", ["C-a", "C-b"])
+
+      CacheHelpers.put_i18n_message("en", %{
+        message_id: "fields.Checkbox String.C-a",
+        definition: "C-a ENG"
+      })
+
+      CacheHelpers.put_i18n_message("es", %{
+        message_id: "fields.Checkbox String.C-a",
+        definition: "C-a ESP"
+      })
+
+      CacheHelpers.put_i18n_message("fr", %{
+        message_id: "fields.Checkbox String.C-a",
+        definition: "C-a FRA"
+      })
+
+      # "C-a FRA" is neither the browser language (es) nor the original value
+      assert %{"i18n" => %{"value" => "C-a", "origin" => "user"}} =
+               format_i18n("C-a FRA", schema, "es")
+    end
+
+    test "checkbox accepts values in the browser, another and a third locale in one cell" do
+      schema = fixed_schema("checkbox", "+", "Checkbox String", ["C-a", "C-b", "C-c"])
+
+      for {lang, id, definition} <- [
+            {"en", "C-a", "C-a ENG"},
+            {"es", "C-b", "C-b ESP"},
+            {"fr", "C-c", "C-c FRA"}
+          ] do
+        CacheHelpers.put_i18n_message(lang, %{
+          message_id: "fields.Checkbox String.#{id}",
+          definition: definition
+        })
+      end
+
+      assert %{"i18n" => %{"value" => ["C-a", "C-b", "C-c"], "origin" => "user"}} =
+               format_i18n("C-a ENG|C-b ESP|C-c FRA", schema, "en")
+    end
+
+    test "checkbox keeps original values and unknown values next to translated ones" do
+      schema = fixed_schema("checkbox", "*", "Checkbox String", ["C-a", "C-b"])
+
+      CacheHelpers.put_i18n_message("fr", %{
+        message_id: "fields.Checkbox String.C-b",
+        definition: "C-b FRA"
+      })
+
+      assert %{"i18n" => %{"value" => ["C-a", "C-b", "C-z"], "origin" => "user"}} =
+               format_i18n("C-a|C-b FRA|C-z", schema, "en")
+    end
+
+    test "radio accepts a value that exists only in a third locale" do
+      schema = fixed_schema("radio", "?", "Radio String", ["R-a", "R-b"])
+
+      CacheHelpers.put_i18n_message("en", %{
+        message_id: "fields.Radio String.R-b",
+        definition: "R-b ENG"
+      })
+
+      CacheHelpers.put_i18n_message("pt", %{
+        message_id: "fields.Radio String.R-b",
+        definition: "R-b POR"
+      })
+
+      assert %{"i18n" => %{"value" => "R-b", "origin" => "user"}} =
+               format_i18n("R-b POR", schema, "en")
+    end
+
+    test "radio maps a translated value to its original and leaves an untranslated one unchanged" do
+      schema = fixed_schema("radio", "?", "Radio String", ["R-a", "R-b"])
+
+      CacheHelpers.put_i18n_message("pt", %{
+        message_id: "fields.Radio String.R-b",
+        definition: "R-b POR"
+      })
+
+      assert %{"i18n" => %{"value" => "R-b", "origin" => "user"}} =
+               format_i18n("R-b POR", schema, "en")
+
+      assert %{"i18n" => %{"value" => "R-a 2", "origin" => "user"}} =
+               format_i18n("R-a 2", schema, "en")
+    end
+
+    test "a value in the template list is kept even if it is the translation of another value" do
+      schema = fixed_schema("dropdown", "?", "Priority", ["Critical", "High", "Medium", "Low"])
+
+      for {value, label} <- [
+            {"Critical", "High"},
+            {"High", "Medium"},
+            {"Medium", "Low"},
+            {"Low", "Minor"}
+          ] do
+        CacheHelpers.put_i18n_message("en", %{
+          message_id: "fields.Priority.#{value}",
+          definition: label
+        })
+      end
+
+      for value <- ["Critical", "High", "Medium", "Low"] do
+        assert %{"i18n" => %{"value" => ^value, "origin" => "user"}} =
+                 format_i18n(value, schema, "en")
+      end
+
+      assert %{"i18n" => %{"value" => "Low", "origin" => "user"}} =
+               format_i18n("Minor", schema, "en")
+    end
+
+    test "a translation shared by two values in the browser language is left unchanged" do
+      schema = fixed_schema("dropdown", "?", "Priority", ["Urgent", "Important", "Normal"])
+
+      for {value, label} <- [
+            {"Urgent", "Alta"},
+            {"Important", "Alta"},
+            {"Normal", "Media"}
+          ] do
+        CacheHelpers.put_i18n_message("es", %{
+          message_id: "fields.Priority.#{value}",
+          definition: label
+        })
+      end
+
+      # "Alta" could be Urgent or Important, so the cell is not guessed
+      assert %{"i18n" => %{"value" => "Alta", "origin" => "user"}} =
+               format_i18n("Alta", schema, "es")
+
+      assert %{"i18n" => %{"value" => "Normal", "origin" => "user"}} =
+               format_i18n("Media", schema, "es")
+    end
+
+    test "a translation of a value that was removed from the template is ignored" do
+      # "Critical" is no longer in the template but its old translation is
+      # still cached, so "High" is only ambiguous if the cache is trusted blindly
+      schema = fixed_schema("dropdown", "?", "Priority", ["Urgent", "Important"])
+
+      CacheHelpers.put_i18n_messages("en", [
+        %{message_id: "fields.Priority.Urgent", definition: "High"},
+        %{message_id: "fields.Priority.Critical", definition: "High"}
+      ])
+
+      assert %{"i18n" => %{"value" => "Urgent", "origin" => "user"}} =
+               format_i18n("High", schema, "en")
+    end
+
+    test "a switch field without a values key leaves the content unchanged" do
+      schema = [
+        %{
+          "cardinality" => "?",
+          "group" => "group",
+          "label" => "Priority",
+          "name" => "i18n",
+          "type" => "string",
+          "values" => %{"switch" => %{"on" => "other_field"}},
+          "widget" => "dropdown"
+        }
+      ]
+
+      assert %{"i18n" => %{"value" => "High", "origin" => "user"}} =
+               format_i18n("High", schema, "en")
     end
   end
 end
