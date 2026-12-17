@@ -453,14 +453,7 @@ defmodule TdDfLib.Format do
         "lang" => lang
       })
       when is_map_key(map_values, "fixed") or is_map_key(map_values, "switch") do
-    allowed_values =
-      case map_values do
-        %{"fixed" => values} ->
-          values
-
-        %{"switch" => %{"values" => values_by_condition}} ->
-          List.flatten(Map.values(values_by_condition))
-      end
+    allowed_values = allowed_values(map_values)
 
     if content in allowed_values do
       content
@@ -585,6 +578,13 @@ defmodule TdDfLib.Format do
 
   def format_field(%{"content" => content}), do: content
 
+  defp allowed_values(%{"fixed" => values}), do: values
+
+  defp allowed_values(%{"switch" => %{"values" => values_by_condition}}),
+    do: List.flatten(Map.values(values_by_condition))
+
+  defp allowed_values(_values), do: []
+
   defp translated_value(content, lang, prefix, allowed_values) do
     case find_allowed_value(
            I18nCache.get_definitions_by_value(content, lang, prefix: prefix),
@@ -604,10 +604,7 @@ defmodule TdDfLib.Format do
     values =
       definitions
       |> Enum.map(fn %{message_id: message_id} ->
-        message_id
-        |> String.replace_prefix(prefix, "")
-        |> String.split(".")
-        |> List.last()
+        String.replace_prefix(message_id, prefix, "")
       end)
       |> Enum.filter(&(&1 in allowed_values))
       |> Enum.uniq()
