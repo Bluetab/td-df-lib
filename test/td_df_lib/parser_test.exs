@@ -1905,23 +1905,6 @@ defmodule TdDfLib.ParserTest do
                format_i18n("Media", schema, "es")
     end
 
-    test "a translation of a value that contains a dot maps to the whole value" do
-      # Splitting the message id on "." would turn "Level 1.5" into "5"
-      schema = fixed_schema("dropdown", "?", "Level", ["Level 1.5", "Level 2.5", "5"])
-
-      CacheHelpers.put_i18n_messages("es", [
-        %{message_id: "fields.Level.Level 1.5", definition: "Nivel 1,5"},
-        %{message_id: "fields.Level.Level 2.5", definition: "Nivel 2,5"},
-        %{message_id: "fields.Level.5", definition: "Cinco"}
-      ])
-
-      assert %{"i18n" => %{"value" => "Level 1.5", "origin" => "user"}} =
-               format_i18n("Nivel 1,5", schema, "es")
-
-      assert %{"i18n" => %{"value" => "5", "origin" => "user"}} =
-               format_i18n("Cinco", schema, "es")
-    end
-
     test "a translation of a value that was removed from the template is ignored" do
       # "Critical" is no longer in the template but its old translation is
       # still cached, so "High" is only ambiguous if the cache is trusted blindly

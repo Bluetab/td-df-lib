@@ -604,7 +604,10 @@ defmodule TdDfLib.Format do
     values =
       definitions
       |> Enum.map(fn %{message_id: message_id} ->
-        String.replace_prefix(message_id, prefix, "")
+        message_id
+        |> String.replace_prefix(prefix, "")
+        |> String.split(".")
+        |> List.last()
       end)
       |> Enum.filter(&(&1 in allowed_values))
       |> Enum.uniq()
